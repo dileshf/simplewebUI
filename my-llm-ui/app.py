@@ -48,6 +48,37 @@ async def get_models():
             content={"error": "Cannot connect to Ollama. Make sure ollama serve is running."}
         )
 
+@app.get("/api/chats")
+async def list_chats():
+    with sqlite3.connect(DB_PATH) as conn:
+        rows = conn.execute("""
+            SELECT chat_id,
+                   MIN(CASE WHEN role = 'user' THEN content END) AS title,
+                   MAX(id) AS last_id
+            FROM messages
+            GROUP BY chat_id
+            ORDER BY last_id DESC
+        """).fetchall()
+    return [
+        {"chat_id": r[0], "title": (r[1] or "Untitled")[:40]}
+        for r in rows
+    ]
+
+@app.get("/api/chats/{chat_id}")
+async def get_chat(chat_id: str):
+    with sqlite3.connect(DB_PATH) as conn:
+        rows = conn.execute(
+            "SELECT role, content FROM messages WHERE chat_id = ? ORDER BY id",
+            (chat_id,),
+        ).fetchall()
+    return [{"role": r[0], "content": r[1]} for r in rows]
+
+@app.delete("/api/chats/{chat_id}")
+async def delete_chat(chat_id: str):
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("DELETE FROM messages WHERE chat_id = ?", (chat_id,))
+    return {"ok": True}
+
 @app.post("/api/chat")
 async def chat(request: Request):
     body = await request.json()

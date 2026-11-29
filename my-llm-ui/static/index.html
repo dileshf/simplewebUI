@@ -2,210 +2,815 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>Local LLM UI</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Local LLM</title>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github-dark.min.css"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
     <style>
       :root {
-        --bg: #121212;
-        --panel: #1e1e1e;
-        --text: #e0e0e0;
+        --bg: #171717;
+        --sidebar: #111111;
+        --surface: #212121;
+        --surface-hover: #2b2b2b;
+        --border: #2e2e2e;
+        --text: #ececec;
+        --text-muted: #9a9a9a;
         --accent: #3584e4;
+        --accent-hover: #4a93eb;
+        --danger: #e05252;
+        --user-bg: #262b33;
+        --code-bg: #0d1117;
+        --radius: 12px;
       }
+
+      * {
+        box-sizing: border-box;
+      }
+
       body {
         margin: 0;
-        font-family: system-ui, sans-serif;
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
         background: var(--bg);
         color: var(--text);
         display: flex;
-        flex-direction: column;
         height: 100vh;
+        overflow: hidden;
+        -webkit-font-smoothing: antialiased;
       }
+
+      /* Custom Scrollbars */
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #333;
+        border-radius: 3px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #444;
+      }
+
+      /* Sidebar */
+      aside {
+        width: 260px;
+        background: var(--sidebar);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        padding: 14px 10px;
+        gap: 12px;
+        transition:
+          width 0.2s ease,
+          padding 0.2s ease,
+          opacity 0.2s ease;
+        flex-shrink: 0;
+      }
+
+      aside.collapsed {
+        width: 0;
+        padding: 14px 0;
+        border-right: none;
+        overflow: hidden;
+        opacity: 0;
+      }
+
+      #new-chat {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        padding: 10px 12px;
+        background: var(--surface);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 0.9rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background 0.15s;
+      }
+      #new-chat:hover {
+        background: var(--surface-hover);
+      }
+
+      .sidebar-label {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--text-muted);
+        padding: 4px 10px 0;
+      }
+
+      #history {
+        flex: 1;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .chat-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 9px 10px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 0.88rem;
+        color: var(--text-muted);
+        transition:
+          background 0.15s,
+          color 0.15s;
+      }
+      .chat-item:hover {
+        background: var(--surface);
+        color: var(--text);
+      }
+      .chat-item.active {
+        background: var(--surface-hover);
+        color: #fff;
+        font-weight: 500;
+      }
+
+      .chat-title {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        flex: 1;
+      }
+
+      .del-btn {
+        background: none;
+        border: none;
+        color: var(--text-muted);
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 1rem;
+        line-height: 1;
+        opacity: 0;
+        cursor: pointer;
+        transition:
+          opacity 0.15s,
+          color 0.15s;
+      }
+      .chat-item:hover .del-btn {
+        opacity: 1;
+      }
+      .del-btn:hover {
+        color: var(--danger);
+      }
+
+      /* Main Area */
+      main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        position: relative;
+      }
+
       header {
-        padding: 12px 20px;
-        background: var(--panel);
+        height: 56px;
+        padding: 0 18px;
         display: flex;
         gap: 10px;
         align-items: center;
-        border-bottom: 1px solid #333;
+        border-bottom: 1px solid var(--border);
+        background: rgba(23, 23, 23, 0.85);
+        backdrop-filter: blur(8px);
+        z-index: 10;
       }
-      select,
-      button,
-      textarea {
-        background: #2a2a2a;
-        color: var(--text);
-        border: 1px solid #444;
-        border-radius: 6px;
-        padding: 8px;
-      }
-      button {
-        background: var(--accent);
-        border: none;
+
+      .icon-btn {
+        background: transparent;
+        border: 1px solid transparent;
+        color: var(--text-muted);
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        display: grid;
+        place-items: center;
         cursor: pointer;
-        font-weight: 600;
+        transition:
+          background 0.15s,
+          color 0.15s;
       }
-      button.secondary {
-        background: #333;
+      .icon-btn:hover {
+        background: var(--surface);
+        color: var(--text);
       }
+
+      select {
+        background: var(--surface);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 7px 12px;
+        font-size: 0.9rem;
+        font-weight: 500;
+        outline: none;
+        cursor: pointer;
+        max-width: 260px;
+      }
+      select:hover {
+        border-color: #444;
+      }
+
       #status {
-        font-size: 0.85rem;
-        color: #f66151;
+        font-size: 0.82rem;
+        color: var(--danger);
         margin-left: auto;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
+
+      /* Chat Container */
       #chat {
         flex: 1;
         overflow-y: auto;
-        padding: 20px;
+        padding: 24px 20px 32px;
         display: flex;
         flex-direction: column;
-        gap: 16px;
-        max-width: 850px;
+        gap: 20px;
+      }
+
+      .chat-inner {
+        max-width: 820px;
         width: 100%;
         margin: 0 auto;
-        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        flex: 1;
       }
+
+      .empty-state {
+        margin: auto;
+        text-align: center;
+        color: var(--text-muted);
+        padding: 40px 20px;
+      }
+      .empty-state h2 {
+        margin: 0 0 8px;
+        font-size: 1.4rem;
+        font-weight: 600;
+        color: var(--text);
+      }
+      .empty-state p {
+        margin: 0;
+        font-size: 0.92rem;
+      }
+
+      /* Messages */
       .msg {
-        padding: 12px 16px;
-        border-radius: 8px;
-        line-height: 1.5;
+        line-height: 1.65;
+        font-size: 0.96rem;
+        word-wrap: break-word;
       }
-      .user {
-        background: #263547;
+
+      .msg.user {
+        background: var(--user-bg);
+        border: 1px solid #323944;
         align-self: flex-end;
         max-width: 80%;
+        padding: 12px 16px;
+        border-radius: 16px 16px 4px 16px;
         white-space: pre-wrap;
       }
-      .assistant {
-        background: var(--panel);
+
+      .msg.assistant {
         align-self: flex-start;
         width: 100%;
+        padding: 4px 2px;
       }
-      .assistant pre {
-        background: #0d0d0d;
-        padding: 12px;
-        border-radius: 6px;
-        overflow-x: auto;
+
+      /* Markdown Typography */
+      .msg.assistant p {
+        margin: 0 0 12px;
       }
-      form {
-        display: flex;
-        gap: 10px;
-        padding: 16px 20px;
-        background: var(--panel);
-        border-top: 1px solid #333;
-        max-width: 850px;
+      .msg.assistant p:last-child {
+        margin-bottom: 0;
+      }
+      .msg.assistant ul,
+      .msg.assistant ol {
+        margin: 0 0 12px;
+        padding-left: 22px;
+      }
+      .msg.assistant li {
+        margin-bottom: 4px;
+      }
+      .msg.assistant h1,
+      .msg.assistant h2,
+      .msg.assistant h3 {
+        margin: 18px 0 8px;
+        font-weight: 600;
+      }
+      .msg.assistant blockquote {
+        margin: 12px 0;
+        padding: 8px 14px;
+        border-left: 3px solid var(--accent);
+        background: var(--surface);
+        border-radius: 0 6px 6px 0;
+        color: #ccc;
+      }
+      .msg.assistant table {
+        border-collapse: collapse;
         width: 100%;
-        margin: 0 auto;
-        box-sizing: border-box;
+        margin: 12px 0;
+        font-size: 0.9rem;
       }
+      .msg.assistant th,
+      .msg.assistant td {
+        border: 1px solid var(--border);
+        padding: 8px 10px;
+        text-align: left;
+      }
+      .msg.assistant th {
+        background: var(--surface);
+      }
+      .msg.assistant code {
+        font-family: ui-monospace, "JetBrains Mono", "Fira Code", monospace;
+        font-size: 0.88em;
+        background: var(--surface);
+        padding: 2px 6px;
+        border-radius: 5px;
+      }
+
+      /* Code Blocks */
+      .code-wrapper {
+        position: relative;
+        margin: 12px 0;
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        background: var(--code-bg);
+      }
+      .code-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 6px 12px;
+        background: #161b22;
+        border-bottom: 1px solid var(--border);
+        font-size: 0.78rem;
+        color: var(--text-muted);
+      }
+      .copy-code-btn {
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        font-size: 0.78rem;
+        cursor: pointer;
+        padding: 2px 6px;
+        border-radius: 4px;
+      }
+      .copy-code-btn:hover {
+        color: #fff;
+        background: #2b313a;
+      }
+      .code-wrapper pre {
+        margin: 0;
+        padding: 14px;
+        overflow-x: auto;
+        background: transparent;
+      }
+      .code-wrapper pre code {
+        background: transparent;
+        padding: 0;
+        font-size: 0.86rem;
+        line-height: 1.5;
+      }
+
+      /* Typing Indicator */
+      .typing {
+        display: inline-flex;
+        gap: 5px;
+        padding: 8px 4px;
+      }
+      .typing span {
+        width: 7px;
+        height: 7px;
+        background: var(--text-muted);
+        border-radius: 50%;
+        animation: bounce 1.2s infinite ease-in-out;
+      }
+      .typing span:nth-child(2) {
+        animation-delay: 0.2s;
+      }
+      .typing span:nth-child(3) {
+        animation-delay: 0.4s;
+      }
+      @keyframes bounce {
+        0%,
+        80%,
+        100% {
+          transform: scale(0.6);
+          opacity: 0.4;
+        }
+        40% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+
+      /* Input Area */
+      .input-area {
+        padding: 12px 20px 18px;
+        background: var(--bg);
+      }
+
+      form {
+        max-width: 820px;
+        margin: 0 auto;
+        display: flex;
+        align-items: flex-end;
+        gap: 10px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 10px 12px;
+        transition: border-color 0.15s;
+      }
+      form:focus-within {
+        border-color: #4a4a4a;
+      }
+
       textarea {
         flex: 1;
-        resize: none;
-        height: 44px;
+        background: transparent;
+        border: none;
+        color: var(--text);
         font-family: inherit;
+        font-size: 0.96rem;
+        line-height: 1.5;
+        resize: none;
+        outline: none;
+        max-height: 180px;
+        padding: 4px 6px;
+      }
+      textarea::placeholder {
+        color: var(--text-muted);
+      }
+
+      #send-btn {
+        background: var(--accent);
+        color: #fff;
+        border: none;
+        border-radius: 10px;
+        padding: 8px 16px;
+        height: 36px;
+        font-size: 0.88rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s;
+        flex-shrink: 0;
+      }
+      #send-btn:hover {
+        background: var(--accent-hover);
+      }
+      #send-btn.stop {
+        background: var(--danger);
       }
     </style>
   </head>
   <body>
-    <header>
-      <strong>Local LLM</strong>
-      <select id="model"></select>
-      <button id="refresh" class="secondary" type="button">
-        Refresh Models
-      </button>
-      <button id="new-chat" type="button">New Chat</button>
-      <span id="status"></span>
-    </header>
-    <div id="chat"></div>
-    <form id="form">
-      <textarea
-        id="input"
-        placeholder="Message your local model..."
-        required
-      ></textarea>
-      <button type="submit">Send</button>
-    </form>
+    <aside id="sidebar">
+      <button id="new-chat" type="button">+ New Chat</button>
+      <div class="sidebar-label">History</div>
+      <div id="history"></div>
+    </aside>
+
+    <main>
+      <header>
+        <button
+          id="toggle-sidebar"
+          class="icon-btn"
+          type="button"
+          title="Toggle sidebar"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <line x1="9" y1="3" x2="9" y2="21" />
+          </svg>
+        </button>
+        <select id="model" title="Select model"></select>
+        <button
+          id="refresh"
+          class="icon-btn"
+          type="button"
+          title="Refresh models"
+        >
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+            <polyline points="21 3 21 8 16 8" />
+          </svg>
+        </button>
+        <span id="status"></span>
+      </header>
+
+      <div id="chat">
+        <div class="chat-inner" id="chat-inner"></div>
+      </div>
+
+      <div class="input-area">
+        <form id="form">
+          <textarea
+            id="input"
+            rows="1"
+            placeholder="Message your local model... (Enter to send, Shift+Enter for new line)"
+          ></textarea>
+          <button id="send-btn" type="submit">Send</button>
+        </form>
+      </div>
+    </main>
 
     <script>
       let chatId = crypto.randomUUID();
       let messages = [];
-      const chatEl = document.getElementById("chat");
+      let abortController = null;
+
+      const sidebarEl = document.getElementById("sidebar");
+      const chatScrollEl = document.getElementById("chat");
+      const chatEl = document.getElementById("chat-inner");
+      const historyEl = document.getElementById("history");
       const modelEl = document.getElementById("model");
       const inputEl = document.getElementById("input");
+      const sendBtn = document.getElementById("send-btn");
       const statusEl = document.getElementById("status");
+
+      // Configure Markdown + Highlight.js
+      marked.setOptions({
+        breaks: true,
+        gfm: true,
+        highlight: (code, lang) => {
+          if (lang && hljs.getLanguage(lang)) {
+            return hljs.highlight(code, { language: lang }).value;
+          }
+          return hljs.highlightAuto(code).value;
+        },
+      });
+
+      function renderMarkdown(text) {
+        const html = marked.parse(text);
+        const temp = document.createElement("div");
+        temp.innerHTML = html;
+
+        // Wrap <pre> blocks with header + Copy button
+        temp.querySelectorAll("pre").forEach((pre) => {
+          const code = pre.querySelector("code");
+          const langClass = code
+            ? [...code.classList].find((c) => c.startsWith("language-"))
+            : "";
+          const lang = langClass ? langClass.replace("language-", "") : "code";
+
+          const wrapper = document.createElement("div");
+          wrapper.className = "code-wrapper";
+
+          const header = document.createElement("div");
+          header.className = "code-header";
+          header.innerHTML = `<span>${lang}</span><button type="button" class="copy-code-btn">Copy</button>`;
+
+          pre.parentNode.insertBefore(wrapper, pre);
+          wrapper.append(header, pre);
+        });
+
+        return temp.innerHTML;
+      }
+
+      // Delegate Copy button clicks
+      chatEl.addEventListener("click", (e) => {
+        if (!e.target.classList.contains("copy-code-btn")) return;
+        const code = e.target
+          .closest(".code-wrapper")
+          .querySelector("code").textContent;
+        navigator.clipboard.writeText(code);
+        e.target.textContent = "Copied!";
+        setTimeout(() => (e.target.textContent = "Copy"), 1500);
+      });
+
+      function showEmptyState() {
+        chatEl.innerHTML = `
+        <div class="empty-state">
+          <h2>Local LLM</h2>
+          <p>Select a model above and start chatting.</p>
+        </div>
+      `;
+      }
 
       async function loadModels() {
         statusEl.textContent = "";
-        const res = await fetch("/api/models");
-        const data = await res.json();
-        if (!res.ok) {
-          statusEl.textContent = data.error || "Ollama not reachable";
-          modelEl.innerHTML = "";
-          return;
+        try {
+          const res = await fetch("/api/models");
+          const data = await res.json();
+          if (!res.ok) {
+            statusEl.textContent = data.error || "Ollama not reachable";
+            modelEl.innerHTML = "";
+            return;
+          }
+          const current = modelEl.value;
+          modelEl.innerHTML = data.data
+            .map((m) => `<option value="${m.id}">${m.id}</option>`)
+            .join("");
+          if (
+            current &&
+            [...modelEl.options].some((o) => o.value === current)
+          ) {
+            modelEl.value = current;
+          }
+        } catch {
+          statusEl.textContent = "Backend unreachable";
         }
-        modelEl.innerHTML = data.data
-          .map((m) => `<option value="${m.id}">${m.id}</option>`)
-          .join("");
       }
 
-      function addBubble(role, text = "") {
+      async function loadHistory() {
+        const res = await fetch("/api/chats");
+        const chats = await res.json();
+        historyEl.innerHTML = "";
+        for (const c of chats) {
+          const item = document.createElement("div");
+          item.className = `chat-item ${c.chat_id === chatId ? "active" : ""}`;
+
+          const title = document.createElement("span");
+          title.className = "chat-title";
+          title.textContent = c.title;
+          title.onclick = () => openChat(c.chat_id);
+
+          const del = document.createElement("button");
+          del.className = "del-btn";
+          del.title = "Delete chat";
+          del.textContent = "×";
+          del.onclick = async (e) => {
+            e.stopPropagation();
+            await fetch(`/api/chats/${c.chat_id}`, { method: "DELETE" });
+            if (c.chat_id === chatId) startNewChat();
+            loadHistory();
+          };
+
+          item.append(title, del);
+          historyEl.appendChild(item);
+        }
+      }
+
+      async function openChat(id) {
+        if (abortController) abortController.abort();
+        chatId = id;
+        const res = await fetch(`/api/chats/${id}`);
+        messages = await res.json();
+        chatEl.innerHTML = "";
+        if (messages.length === 0) {
+          showEmptyState();
+        } else {
+          for (const m of messages) addBubble(m.role, m.content);
+        }
+        loadHistory();
+      }
+
+      function startNewChat() {
+        if (abortController) abortController.abort();
+        chatId = crypto.randomUUID();
+        messages = [];
+        showEmptyState();
+        loadHistory();
+        inputEl.focus();
+      }
+
+      function addBubble(role, text = "", isTyping = false) {
+        const empty = chatEl.querySelector(".empty-state");
+        if (empty) empty.remove();
+
         const div = document.createElement("div");
         div.className = `msg ${role}`;
-        div.innerHTML = role === "assistant" ? marked.parse(text) : text;
+        if (isTyping) {
+          div.innerHTML = `<div class="typing"><span></span><span></span><span></span></div>`;
+        } else {
+          div.innerHTML = role === "assistant" ? renderMarkdown(text) : "";
+          if (role === "user") div.textContent = text;
+        }
         chatEl.appendChild(div);
-        chatEl.scrollTop = chatEl.scrollHeight;
+        chatScrollEl.scrollTop = chatScrollEl.scrollHeight;
         return div;
       }
 
+      // Auto-resize textarea & Enter-to-send
+      inputEl.addEventListener("input", () => {
+        inputEl.style.height = "auto";
+        inputEl.style.height = Math.min(inputEl.scrollHeight, 180) + "px";
+      });
+
+      inputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          if (!abortController) document.getElementById("form").requestSubmit();
+        }
+      });
+
+      document.getElementById("toggle-sidebar").onclick = () =>
+        sidebarEl.classList.toggle("collapsed");
       document.getElementById("refresh").onclick = loadModels;
-      document.getElementById("new-chat").onclick = () => {
-        chatId = crypto.randomUUID();
-        messages = [];
-        chatEl.innerHTML = "";
-      };
+      document.getElementById("new-chat").onclick = startNewChat;
 
       document.getElementById("form").onsubmit = async (e) => {
         e.preventDefault();
-        if (!modelEl.value) {
-          statusEl.textContent = "Start Ollama and click Refresh Models first.";
+
+        // If currently streaming, clicking Stop aborts
+        if (abortController) {
+          abortController.abort();
           return;
         }
+
+        if (!modelEl.value) {
+          statusEl.textContent = "Start Ollama and click Refresh first.";
+          return;
+        }
+
         const text = inputEl.value.trim();
         if (!text) return;
+
         inputEl.value = "";
+        inputEl.style.height = "auto";
+        statusEl.textContent = "";
 
         messages.push({ role: "user", content: text });
         addBubble("user", text);
 
-        const botDiv = addBubble("assistant", "...");
+        const botDiv = addBubble("assistant", "", true);
         let reply = "";
 
-        const res = await fetch("/api/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            chat_id: chatId,
-            model: modelEl.value,
-            messages,
-          }),
-        });
+        abortController = new AbortController();
+        sendBtn.textContent = "Stop";
+        sendBtn.classList.add("stop");
 
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          for (const line of decoder.decode(value).split("\n")) {
-            if (!line.startsWith("data: ")) continue;
-            const payload = line.slice(6);
-            if (payload === "[DONE]") break;
-            reply += JSON.parse(payload).token;
-            botDiv.innerHTML = marked.parse(reply);
-            chatEl.scrollTop = chatEl.scrollHeight;
+        try {
+          const res = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              chat_id: chatId,
+              model: modelEl.value,
+              messages,
+            }),
+            signal: abortController.signal,
+          });
+
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            for (const line of decoder.decode(value).split("\n")) {
+              if (!line.startsWith("data: ")) continue;
+              const payload = line.slice(6);
+              if (payload === "[DONE]") break;
+              reply += JSON.parse(payload).token;
+              botDiv.innerHTML = renderMarkdown(reply);
+              chatScrollEl.scrollTop = chatScrollEl.scrollHeight;
+            }
           }
+        } catch (err) {
+          if (err.name !== "AbortError") {
+            statusEl.textContent = "Stream interrupted.";
+          }
+        } finally {
+          if (reply) messages.push({ role: "assistant", content: reply });
+          abortController = null;
+          sendBtn.textContent = "Send";
+          sendBtn.classList.remove("stop");
+          loadHistory();
         }
-        messages.push({ role: "assistant", content: reply });
       };
 
+      showEmptyState();
       loadModels();
+      loadHistory();
     </script>
   </body>
 </html>

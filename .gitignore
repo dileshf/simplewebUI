@@ -1,1 +1,5 @@
-data/chats.db
+my-llm-ui/data/*.db
+my-llm-ui/data/*.db-journal
+__pycache__/
+*.pyc
+my-llm-ui/data/chats.db

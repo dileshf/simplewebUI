@@ -42,7 +42,7 @@ simplewebUI/
 Clone the repository and start the container from inside the project directory:
 
 ```bash
-git clone [https://github.com/](https://github.com/)<your-username>/simplewebUI.git
+git clone https://github.com/<your-username>/simplewebUI.git
 cd simplewebUI
 mkdir -p data
 
@@ -52,8 +52,8 @@ podman run -d \
   --name simplewebui \
   --network=host \
   --restart=unless-stopped \
-  -v "\$(pwd)/data:/app/data:Z" \
-  -e LLM_BASE_URL=[http://127.0.0.1:11434/v1](http://127.0.0.1:11434/v1) \
+  -v "$(pwd)/data:/app/data:Z" \
+  -e LLM_BASE_URL=http://127.0.0.1:11434/v1 \
   simplewebui
 ```
 
@@ -65,19 +65,32 @@ systemctl --user enable --now podman-restart.service
 
 ### 2. Start Ollama & Chat
 
-Start your local Ollama server:
+#### Local-Only Hosting (Recommended)
 
-if you have a gpu
+Binds Ollama to `127.0.0.1` so it is only accessible from your machine and not exposed to your local network.
 
-```bash
-CUDA_VISIBLE_DEVICES=0 OLLAMA_HOST=0.0.0.0:11434 ollama serve
-```
+- **With GPU:**
+  ```bash
+  CUDA_VISIBLE_DEVICES=0 OLLAMA_HOST=127.0.0.1:11434 ollama serve
+  ```
+- **Without GPU (CPU-only):**
+  ```bash
+  OLLAMA_HOST=127.0.0.1:11434 ollama serve
+  ```
+  _(If you have a GPU installed but want to force CPU-only mode, prepend `CUDA_VISIBLE_DEVICES=""` to the command above.)_
 
-if you don't have a gpu
+#### Network-Wide Hosting (Optional)
 
-```bash
-OLLAMA_HOST=0.0.0.0:11434 ollama serve
-```
+If you want other devices on your local network to access your Ollama server, bind to `0.0.0.0` instead:
+
+- **With GPU:**
+  ```bash
+  CUDA_VISIBLE_DEVICES=0 OLLAMA_HOST=0.0.0.0:11434 ollama serve
+  ```
+- **Without GPU (CPU-only):**
+  ```bash
+  OLLAMA_HOST=0.0.0.0:11434 ollama serve
+  ```
 
 Open **`http://127.0.0.1:8000`** in your browser, select a model from the dropdown, and start chatting.
 
@@ -98,7 +111,7 @@ podman run -d \
   --name simplewebui \
   --network=host \
   --restart=unless-stopped \
-  -v "\$(pwd)/data:/app/data:Z" \
-  -e LLM_BASE_URL=[http://127.0.0.1:11434/v1](http://127.0.0.1:11434/v1) \
+  -v "$(pwd)/data:/app/data:Z" \
+  -e LLM_BASE_URL=http://127.0.0.1:11434/v1 \
   simplewebui
 ```

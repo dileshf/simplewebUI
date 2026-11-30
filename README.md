@@ -67,8 +67,16 @@ systemctl --user enable --now podman-restart.service
 
 Start your local Ollama server:
 
+if you have a gpu
+
 ```bash
 CUDA_VISIBLE_DEVICES=0 OLLAMA_HOST=0.0.0.0:11434 ollama serve
+```
+
+if you don't have a gpu
+
+```bash
+OLLAMA_HOST=0.0.0.0:11434 ollama serve
 ```
 
 Open **`http://127.0.0.1:8000`** in your browser, select a model from the dropdown, and start chatting.
